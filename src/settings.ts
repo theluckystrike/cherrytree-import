@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { DEFAULT_OPTIONS, type ImportOptions } from './convert';
 import { PRO_UI } from './pro';
 import type CherrytreeImportPlugin from './main';
@@ -20,6 +20,7 @@ export class CherrytreeImportSettingTab extends PluginSettingTab {
 
 	productSettingDefinitions(): SettingDefinitionItem[] {
 		return [
+			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'cherrytree-import', surface: 'settings', detail: PRO_UI.proSummary }); } },
 			{ name: 'Destination folder', desc: 'A new folder for this import. Existing destination folders are refused.', control: { type: 'text', key: 'folder', defaultValue: DEFAULT_OPTIONS.folder } },
 			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 		];
