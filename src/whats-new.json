@@ -1,7 +1,7 @@
 {
 	"id": "cherrytree-import",
 	"name": "CherryTree Import",
-	"version": "1.1.6",
+	"version": "1.1.7",
 	"changes": [
 		"The Pro notice of CherryTree Import now says that one payment turns on Pro in every NoteMods plugin."
 	],
