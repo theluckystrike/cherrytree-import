@@ -26,7 +26,7 @@ export class ImportModal extends Modal {
 		this.draw();
 		this.unsubscribe = onProChange(() => { if (!this.busy) this.draw(); });
 	}
-	onClose(): void { this.unsubscribe?.(); this.unsubscribe = null; this.contentEl.empty(); }
+	onClose(): void { this.readGeneration++; this.unsubscribe?.(); this.unsubscribe = null; this.contentEl.empty(); }
 	private draw(): void {
 		const el = this.contentEl; el.empty();
 		el.createEl('p', { text: 'Select an unencrypted .ctd export. Check the tree, then import into a new folder.' });

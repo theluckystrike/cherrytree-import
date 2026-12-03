@@ -32,11 +32,12 @@ export default class CherrytreeImportPlugin extends Plugin {
 		this.register(pro.onChange(() => this.settingTab?.update()));
 		this.addCommand({ id: 'import', name: IMPORT_TITLE, callback: () => this.openImport() });
 		this.app.workspace.onLayoutReady(() => {
+			if (this.disposed) return;
 			void pro.refresh();
 			this.registerInterval(window.setInterval(() => void pro.refresh(), 6 * 60 * 60 * 1000));
 		});
 	}
-	onunload(): void { this.disposed = true; this.generation++; this.modal?.close(); resetPro(); }
+	onunload(): void { this.disposed = true; this.generation++; this.modal?.close(); this.modal = null; resetPro(); }
 	openImport(xml?: string, filename = 'import.ctd'): ImportModal {
 		this.modal?.close();
 		const modal = new ImportModal(this, xml, filename);

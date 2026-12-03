@@ -19,13 +19,15 @@ interface TreeNode { id: string; name: string; path: string; depth: number; elem
 
 /** Use one safe filename component. Keep Unicode letters. */
 export function safeName(name: string): string {
+	const raw = typeof name === 'string' ? name : '';
 	// Cut by code points, so a surrogate pair stays whole. Then remove the trailing dots and spaces again.
 	// normalizePath changes no-break spaces to spaces. Change them here, so two sibling names cannot get one vault path.
-	const clean = Array.from(Array.from(name.normalize('NFC').replace(/[\u00A0\u202F]/g, ' ')).map((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? '-' : ch).join('').replace(/[/\\:*?"<>|#[\]^]/g, '-').trim()).slice(0, 100).join('').replace(/[. ]+$/g, '').trim();
+	const clean = Array.from(Array.from(raw.normalize('NFC').replace(/[\u00A0\u202F]/g, ' ')).map((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? '-' : ch).join('').replace(/[/\\:*?"<>|#[\]^]/g, '-').trim()).slice(0, 100).join('').replace(/[. ]+$/g, '').trim();
 	const result = clean && clean !== '.' && clean !== '..' ? clean : 'Untitled';
-	return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(result) ? `_${result}` : result;
+	return /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(result) ? `_${result}` : result;
 }
 export function destination(value: string): string {
+	if (typeof value !== 'string') throw new Error('Use a folder path with safe names and no hidden folders or parent steps.');
 	const path = normalizePath(value.trim());
 	if (!path || path.split('/').some((x) => !x || x === '.' || x === '..' || safeName(x) !== x || x.startsWith('.'))) {
 		throw new Error('Use a folder path with safe names and no hidden folders or parent steps.');
@@ -33,7 +35,7 @@ export function destination(value: string): string {
 	return path;
 }
 function direct(el: Element, tag: string): Element[] { return Array.from(el.children).filter((x) => x.tagName === tag); }
-function text(el: Element): string { return el.textContent ?? ''; }
+function text(el: Element): string { return (el.textContent ?? '').replace(/\r\n?/g, '\n'); }
 function escapeText(value: string): string { return value.replace(/([\\`*_[\]<>])/g, '\\$1'); }
 function label(value: string): string { return value.replace(/[[\]|\r\n]/g, ' '); }
 function htmlText(value: string): string { return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -47,6 +49,7 @@ function decodedPath(encoded: string): string | null {
 	catch { return null; }
 }
 export function pngBytes(base64: string): Uint8Array<ArrayBuffer> {
+	if (typeof base64 !== 'string' || !base64.trim()) throw new Error('An image has invalid base64 data.');
 	let bytes: Uint8Array<ArrayBuffer>;
 	try { bytes = Uint8Array.from(atob(base64.replace(/\s/g, '')), (x) => x.charCodeAt(0)); }
 	catch { throw new Error('An image has invalid base64 data.'); }
@@ -57,10 +60,11 @@ export function pngBytes(base64: string): Uint8Array<ArrayBuffer> {
 
 /** Parse XML and plan local files. Pro options are checked here as well as in the UI. */
 export function planImport(xml: string, filename = 'import.ctd', options: Partial<ImportOptions> = {}, pro = false): ImportPlan {
-	if (!filename.toLowerCase().endsWith('.ctd') || xml.startsWith('SQLite format 3')) throw new Error(EXPORT_NOTICE);
-	if (xml.length > MAX_BYTES) throw new Error('The XML file is too large. Limit: 25 MB.');
-	if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('XML document types and entities are not supported.');
-	const doc = new DOMParser().parseFromString(xml, 'application/xml');
+	const cleanXml = typeof xml === 'string' ? xml.replace(/^\uFEFF/, '') : '';
+	if (typeof filename !== 'string' || !filename.toLowerCase().endsWith('.ctd') || typeof xml !== 'string' || cleanXml.startsWith('SQLite format 3')) throw new Error(EXPORT_NOTICE);
+	if (cleanXml.length > MAX_BYTES) throw new Error('The XML file is too large. Limit: 25 MB.');
+	if (/<!DOCTYPE|<!ENTITY/i.test(cleanXml)) throw new Error('XML document types and entities are not supported.');
+	const doc = new DOMParser().parseFromString(cleanXml, 'application/xml');
 	if (doc.querySelector('parsererror') || doc.documentElement?.tagName !== 'cherrytree') throw new Error('The file is not valid CherryTree XML.');
 	const opts = { ...DEFAULT_OPTIONS, ...options };
 	const folder = destination(opts.folder);
@@ -181,7 +185,15 @@ export function planImport(xml: string, filename = 'import.ctd', options: Partia
 				let start = 0;
 				return parts.map((p) => { const out = rich(p.el, p.points.slice(Math.max(0, from - start), Math.max(0, to - start)).join('')); start += p.points.length; return out; }).join('');
 			}
-			const positions = objects.map((el, i) => ({ el, i, offset: Number(el.getAttribute('char_offset') ?? length + i) })).sort((a, b) => a.offset - b.offset || a.i - b.i);
+			const positions = objects.map((el, i) => {
+				const rawOffset = el.getAttribute('char_offset');
+				const offset = rawOffset !== null && rawOffset.trim() !== '' ? Number(rawOffset) : length + i;
+				return { el, i, offset };
+			}).sort((a, b) => {
+				const ao = Number.isFinite(a.offset) ? a.offset : Number.POSITIVE_INFINITY;
+				const bo = Number.isFinite(b.offset) ? b.offset : Number.POSITIVE_INFINITY;
+				return ao - bo || a.i - b.i;
+			});
 			let cursor = 0;
 			positions.forEach(({ el, offset }, i) => {
 				const pos = Number.isFinite(offset) ? Math.max(cursor, Math.min(length, offset - i)) : length;

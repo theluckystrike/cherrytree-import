@@ -33,4 +33,15 @@ describe('disable during import', () => {
   expect((await next.importXml(xml, 'fixture.ctd', { folder: 'Retry' })).notes).toHaveLength(7);
   expect(before.every((path) => app.vault.getFileByPath(path))).toBe(true);
  });
+ it('skips onLayoutReady setup if unloaded before layout finishes', async () => {
+  const app = App.createConfigured__({ files: {} });
+  let readyCb: (() => void) | null = null;
+  vi.spyOn(app.workspace, 'onLayoutReady').mockImplementation((cb: () => void) => { readyCb = cb; });
+  const p = new Plugin(app as never, manifest as never);
+  const regInterval = vi.spyOn(p, 'registerInterval');
+  await p.onload();
+  p.onunload();
+  readyCb?.();
+  expect(regInterval).not.toHaveBeenCalled();
+ });
 });
