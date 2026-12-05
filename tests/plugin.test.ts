@@ -71,4 +71,26 @@ describe('vault writes and Pro guards', () => {
 		write.mockRestore();
 		expect((await plugin.importXml(xml, 'sample.ctd', { folder: 'Retry' })).notes).toHaveLength(2);
 	});
+	it('disables the import button until a valid document and new destination folder are ready', () => {
+		const { plugin } = setup({ 'CherryTree import/existing.md': 'keep' });
+		const emptyModal = plugin.openImport();
+		const emptyBtn = emptyModal.contentEl.querySelector('button') as HTMLButtonElement;
+		const previewEl = emptyModal.contentEl.querySelector('.cherrytree-import-preview');
+		expect(previewEl?.getAttribute('aria-live')).toBe('polite');
+		expect(emptyBtn.disabled).toBe(true);
+		emptyModal.close();
+
+		const conflictModal = plugin.openImport(xml, 'sample.ctd');
+		const conflictBtn = conflictModal.contentEl.querySelector('button') as HTMLButtonElement;
+		const errorEl = conflictModal.contentEl.querySelector('.cherrytree-import-error');
+		expect(errorEl?.textContent).toContain('The destination exists');
+		expect(conflictBtn.disabled).toBe(true);
+		conflictModal.close();
+
+		plugin.settings.folder = 'Fresh destination';
+		const readyModal = plugin.openImport(xml, 'sample.ctd');
+		const readyBtn = readyModal.contentEl.querySelector('button') as HTMLButtonElement;
+		expect(readyBtn.disabled).toBe(false);
+		readyModal.close();
+	});
 });

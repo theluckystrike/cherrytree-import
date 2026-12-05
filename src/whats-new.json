@@ -1,9 +1,9 @@
 {
 	"id": "cherrytree-import",
 	"name": "CherryTree Import",
-	"version": "1.1.8",
+	"version": "1.1.12",
 	"changes": [
-		"The Pro notice of CherryTree Import now says that one payment turns on Pro in every NoteMods plugin."
+		"The import dialog now checks destination folder conflicts during preview, disables the Import button until a valid plan is ready, and announces preview updates to screen readers."
 	],
 	"tip": "Export a CherryTree .ctb document as XML first, because the importer needs a .ctd file.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. CherryTree Import is one of over 100 small plugins that I make. Thank you for moving your notes into Obsidian with it.",

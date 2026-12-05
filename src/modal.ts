@@ -1,4 +1,4 @@
-import { Modal, Notice, Setting } from 'obsidian';
+import { type ButtonComponent, Modal, Notice, Setting } from 'obsidian';
 import { DEFAULT_OPTIONS, type ImportOptions, type ImportPlan } from './convert';
 import { PRO_LEADS, isPro, onProChange, proNotice } from './pro';
 import type CherrytreeImportPlugin from './main';
@@ -13,6 +13,7 @@ export class ImportModal extends Modal {
 	private plan: ImportPlan | null = null;
 	private previewEl!: HTMLElement;
 	private errorEl!: HTMLElement;
+	private importButton: ButtonComponent | null = null;
 	private unsubscribe: (() => void) | null = null;
 	private busy = false;
 	constructor(private plugin: CherrytreeImportPlugin, xml?: string, filename = 'import.ctd') {
@@ -66,32 +67,50 @@ export class ImportModal extends Modal {
 			});
 		});
 		this.errorEl = el.createDiv({ cls: 'cherrytree-import-error', attr: { role: 'alert' } });
-		this.previewEl = el.createDiv({ cls: 'cherrytree-import-preview' });
-		new Setting(el).addButton((b) => b.setButtonText('Import notes').setCta().onClick(() => { void this.run(); }));
+		this.previewEl = el.createDiv({ cls: 'cherrytree-import-preview', attr: { 'aria-live': 'polite' } });
+		this.importButton = null;
+		new Setting(el).addButton((b) => {
+			this.importButton = b;
+			b.setButtonText('Import notes').setCta().onClick(() => { void this.run(); });
+		});
 		this.renderPreview();
+	}
+	private syncImportButton(): void {
+		if (!this.importButton) return;
+		const disabled = this.busy || !this.plan;
+		this.importButton.setDisabled(disabled);
+		this.importButton.setButtonText(this.busy ? 'Importing...' : 'Import notes');
 	}
 	private showError(error: unknown): void { const message = error instanceof Error ? error.message : String(error); this.errorEl.setText(message); new Notice(message); }
 	private renderPreview(): void {
 		this.plan = null; this.errorEl.empty(); this.previewEl.empty();
-		if (!this.xml) { this.previewEl.createEl('p', { text: 'No document selected.' }); return; }
+		if (!this.xml) { this.previewEl.createEl('p', { text: 'No document selected.' }); this.syncImportButton(); return; }
 		try {
-			const plan = this.plugin.preview(this.xml, this.filename, this.options); this.plan = plan;
+			const plan = this.plugin.preview(this.xml, this.filename, this.options);
+			if (this.plugin.app.vault.getAbstractFileByPath(plan.folder)) {
+				this.errorEl.setText('The destination exists. Use a new folder name.');
+				this.syncImportButton();
+				return;
+			}
+			this.plan = plan;
 			this.previewEl.createEl('p', { cls: 'cherrytree-import-summary', text: `${this.filename}: ${plan.tree.length} nodes · ${plan.notes.length} notes · ${plan.attachments.length} PNG images` });
 			const tree = this.previewEl.createEl('ul', { cls: 'cherrytree-import-tree' });
 			for (const n of plan.tree) tree.createEl('li', { text: `${'— '.repeat(n.depth)}${n.name}`, attr: { title: n.path } });
 			for (const w of plan.warnings) this.previewEl.createEl('p', { cls: 'cherrytree-import-warning', text: w });
 		} catch (error) { this.errorEl.setText(error instanceof Error ? error.message : String(error)); }
+		this.syncImportButton();
 	}
 	private async run(): Promise<void> {
 		if (this.busy) return;
 		if (!this.plan) { new Notice('Select a valid document and destination first.'); return; }
 		this.busy = true;
 		this.contentEl.addClass('is-importing');
+		this.syncImportButton();
 		try {
 			await this.plugin.importXml(this.xml, this.filename, this.options);
 			this.previewEl.empty(); this.previewEl.createEl('p', { cls: 'cherrytree-import-complete', text: `Import complete. Open the notes in ${this.options.folder}.` });
 			this.plan = null;
 		} catch (error) { this.showError(error); }
-		finally { this.busy = false; this.contentEl.removeClass('is-importing'); }
+		finally { this.busy = false; this.contentEl.removeClass('is-importing'); this.syncImportButton(); }
 	}
 }
