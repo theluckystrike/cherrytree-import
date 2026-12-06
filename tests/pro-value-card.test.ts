@@ -3,10 +3,14 @@ import { Setting } from 'obsidian';
 import { App } from 'obsidian-test-mocks/obsidian';
 import {
 	PRO_BRAT_CTA_TEXT,
+	PRO_MONTHLY_CHECKOUT_URL,
 	PRO_SPONSOR_CHECKOUT_URL,
 	PRO_VALUE_ACTIVATION_NOTE,
 	PRO_VALUE_CTA_TEXT,
 	PRO_VALUE_HEADLINE,
+	PRO_VALUE_MONTHLY_ARIA_LABEL,
+	PRO_VALUE_MONTHLY_CTA_TEXT,
+	PRO_VALUE_PRIMARY_ARIA_LABEL,
 	PRO_VALUE_PRIMARY_CTA_TEXT,
 } from '../src/license/github-obsidian';
 import CherrytreeImportPlugin from '../src/main';
@@ -39,7 +43,19 @@ describe('ProValueCard in settings', () => {
 
 		const primaryLink = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-primary');
 		expect(primaryLink?.getAttribute('href')).toBe(PRO_SPONSOR_CHECKOUT_URL);
+		expect(primaryLink?.getAttribute('href')).toContain('tier_id=690565');
+		expect(primaryLink?.getAttribute('href')).toContain('frequency=one-time');
+		expect(primaryLink?.getAttribute('aria-label')).toBe(PRO_VALUE_PRIMARY_ARIA_LABEL);
 		expect(primaryLink?.textContent).toBe(PRO_VALUE_PRIMARY_CTA_TEXT);
+		expect(PRO_VALUE_PRIMARY_CTA_TEXT).toBe('Unlock lifetime Pro ($29 once)');
+
+		const monthlyLink = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-secondary');
+		expect(monthlyLink?.getAttribute('href')).toBe(PRO_MONTHLY_CHECKOUT_URL);
+		expect(monthlyLink?.getAttribute('href')).toContain('tier_id=690564');
+		expect(monthlyLink?.getAttribute('href')).toContain('frequency=recurring');
+		expect(monthlyLink?.getAttribute('aria-label')).toBe(PRO_VALUE_MONTHLY_ARIA_LABEL);
+		expect(monthlyLink?.textContent).toBe(PRO_VALUE_MONTHLY_CTA_TEXT);
+		expect(PRO_VALUE_MONTHLY_CTA_TEXT).toBe('Monthly Pro ($9/mo, cancel anytime)');
 
 		const compareLink = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta');
 		expect(compareLink?.getAttribute('href')).toBe('https://notemods.com/pro/go?p=cherrytree-import&s=settings');
