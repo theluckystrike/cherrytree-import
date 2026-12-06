@@ -109,7 +109,9 @@ export default class CherrytreeImportPlugin extends Plugin {
 		} finally { this.importing = false; }
 	}
 	async readFile(file: File): Promise<{ xml: string; filename: string }> {
+		if (!file) throw new Error('No file selected.');
 		if (!file.name.toLowerCase().endsWith('.ctd')) throw new Error(EXPORT_NOTICE);
+		if (file.size === 0) throw new Error('The selected file is empty.');
 		if (file.size > MAX_BYTES) throw new Error('The file is too large. Limit: 25 MB.');
 		return { xml: await file.text(), filename: file.name };
 	}

@@ -35,7 +35,7 @@ describe('ProValueCard in settings', () => {
 		const setting = new Setting(document.createElement('div'));
 		row.render(setting, {} as never);
 		expect(setting.settingEl.textContent).toContain(PRO_VALUE_HEADLINE);
-		expect(PRO_VALUE_HEADLINE).toBe('One $29 payment unlocks lifetime Pro across 260+ NoteMods plugins');
+		expect(PRO_VALUE_HEADLINE).toBe('One $29 payment unlocks lifetime Pro across 278+ NoteMods plugins');
 
 		const primaryLink = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-primary');
 		expect(primaryLink?.getAttribute('href')).toBe(PRO_SPONSOR_CHECKOUT_URL);
@@ -47,6 +47,8 @@ describe('ProValueCard in settings', () => {
 
 		const bratLink = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-brat');
 		expect(bratLink?.textContent).toBe(PRO_BRAT_CTA_TEXT);
+		expect(PRO_VALUE_CTA_TEXT).toBe('Compare all 278+ Pro plugins');
+		expect(PRO_BRAT_CTA_TEXT).toBe('Install 141+ Bases and MCP plugins via BRAT');
 
 		const features = Array.from(setting.settingEl.querySelectorAll('ul.pf-pro-value-card-features li')).map((li) => li.textContent);
 		expect(features).toHaveLength(3);

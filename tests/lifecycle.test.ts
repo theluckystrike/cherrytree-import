@@ -45,3 +45,49 @@ describe('disable during import', () => {
   expect(regInterval).not.toHaveBeenCalled();
  });
 });
+
+describe('file read guards and modal accessibility', () => {
+ it('rejects empty 0-byte .ctd files before reading text', async () => {
+  const app = App.createConfigured__({ files: {} });
+  const p = new Plugin(app as never, manifest as never);
+  const emptyFile = new File([], 'empty.ctd', { type: 'text/xml' });
+  await expect(p.readFile(emptyFile)).rejects.toThrow('empty');
+ });
+
+ it('labels the preview tree and disables Import after a failed file selection', async () => {
+  const app = App.createConfigured__({ files: {} });
+  const p = new Plugin(app as never, manifest as never);
+  const modal = p.openImport(xml, 'fixture.ctd');
+  const tree = modal.contentEl.querySelector('ul.cherrytree-import-tree');
+  expect(tree?.getAttribute('aria-label')).toBe('Import preview tree');
+  const importBtn = Array.from(modal.contentEl.querySelectorAll('button')).find((b) => b.textContent === 'Import notes');
+  expect(importBtn?.disabled).toBe(false);
+
+  const picker = modal.contentEl.querySelector<HTMLInputElement>('input[type="file"]');
+  const errorEl = modal.contentEl.querySelector('.cherrytree-import-error');
+  expect(picker).not.toBeNull();
+  expect(errorEl).not.toBeNull();
+  const badFile = new File([], 'empty.ctd', { type: 'text/xml' });
+  Object.defineProperty(picker!, 'files', { value: [badFile], configurable: true });
+  picker!.dispatchEvent(new Event('change'));
+  await vi.waitFor(() => expect(errorEl?.textContent ?? '').toContain('empty'));
+  expect(importBtn?.disabled).toBe(true);
+  modal.close();
+ });
+
+ it('sets aria-busy during import and skips DOM updates if modal closes mid-import', async () => {
+  const app = App.createConfigured__({ files: {} });
+  const p = new Plugin(app as never, manifest as never);
+  const gate = deferred();
+  vi.spyOn(p, 'importXml').mockImplementation(async () => { await gate.promise; return p.preview(xml, 'fixture.ctd'); });
+  const modal = p.openImport(xml, 'fixture.ctd');
+  const importBtn = Array.from(modal.contentEl.querySelectorAll('button')).find((b) => b.textContent === 'Import notes');
+  importBtn!.click();
+  expect(modal.contentEl.getAttribute('aria-busy')).toBe('true');
+  modal.close();
+  expect(modal.contentEl.getAttribute('aria-busy')).toBeNull();
+  gate.resolve();
+  await Promise.resolve();
+  expect(modal.contentEl.querySelector('.cherrytree-import-complete')).toBeNull();
+ });
+});

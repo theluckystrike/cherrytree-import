@@ -16,18 +16,20 @@ export class ImportModal extends Modal {
 	private importButton: ButtonComponent | null = null;
 	private unsubscribe: (() => void) | null = null;
 	private busy = false;
+	private closed = false;
 	constructor(private plugin: CherrytreeImportPlugin, xml?: string, filename = 'import.ctd') {
 		super(plugin.app);
 		this.options = { ...DEFAULT_OPTIONS, ...plugin.settings, subtree: '' };
 		this.xml = xml ?? ''; this.filename = filename;
 	}
 	onOpen(): void {
+		this.closed = false;
 		this.setTitle(IMPORT_TITLE);
 		this.modalEl.addClass('cherrytree-import-modal');
 		this.draw();
-		this.unsubscribe = onProChange(() => { if (!this.busy) this.draw(); });
+		this.unsubscribe = onProChange(() => { if (!this.busy && !this.closed) this.draw(); });
 	}
-	onClose(): void { this.readGeneration++; this.unsubscribe?.(); this.unsubscribe = null; this.contentEl.empty(); }
+	onClose(): void { this.closed = true; this.readGeneration++; this.unsubscribe?.(); this.unsubscribe = null; this.importButton = null; this.plan = null; this.contentEl.removeAttribute('aria-busy'); this.contentEl.empty(); }
 	private draw(): void {
 		const el = this.contentEl; el.empty();
 		el.createEl('p', { text: 'Select an unencrypted .ctd export. Check the tree, then import into a new folder.' });
@@ -38,12 +40,20 @@ export class ImportModal extends Modal {
 			const generation = ++this.readGeneration;
 			this.xml = ''; this.plan = null; this.selectedFiles = null;
 			this.previewEl.empty(); this.errorEl.empty();
+			this.previewEl.createEl('p', { text: 'Reading document…' });
+			this.syncImportButton();
 			try {
 				const input = await this.plugin.readFile(file);
-				if (generation !== this.readGeneration) return;
+				if (generation !== this.readGeneration || this.closed) return;
 				this.xml = input.xml; this.filename = input.filename; this.selectedFiles = picker.files;
 				this.options.subtree = ''; this.draw();
-			} catch (error) { if (generation === this.readGeneration) this.showError(error); }
+			} catch (error) {
+				if (generation === this.readGeneration && !this.closed) {
+					this.previewEl.empty();
+					this.showError(error);
+					this.syncImportButton();
+				}
+			}
 		})(); });
 		new Setting(el).setName('Destination folder').setDesc('Use a new folder. The import does not merge into an existing folder.').addText((t) => t.setValue(this.options.folder).onChange((value) => { this.options.folder = value; this.renderPreview(); }));
 		// Free users can select the Pro options: a select shows what Pro adds and how to get it. The option stays off.
@@ -94,23 +104,32 @@ export class ImportModal extends Modal {
 			}
 			this.plan = plan;
 			this.previewEl.createEl('p', { cls: 'cherrytree-import-summary', text: `${this.filename}: ${plan.tree.length} nodes · ${plan.notes.length} notes · ${plan.attachments.length} PNG images` });
-			const tree = this.previewEl.createEl('ul', { cls: 'cherrytree-import-tree' });
+			const tree = this.previewEl.createEl('ul', { cls: 'cherrytree-import-tree', attr: { 'aria-label': 'Import preview tree' } });
 			for (const n of plan.tree) tree.createEl('li', { text: `${'— '.repeat(n.depth)}${n.name}`, attr: { title: n.path } });
 			for (const w of plan.warnings) this.previewEl.createEl('p', { cls: 'cherrytree-import-warning', text: w });
 		} catch (error) { this.errorEl.setText(error instanceof Error ? error.message : String(error)); }
 		this.syncImportButton();
 	}
 	private async run(): Promise<void> {
-		if (this.busy) return;
+		if (this.busy || this.closed) return;
 		if (!this.plan) { new Notice('Select a valid document and destination first.'); return; }
 		this.busy = true;
 		this.contentEl.addClass('is-importing');
+		this.contentEl.setAttr('aria-busy', 'true');
 		this.syncImportButton();
 		try {
 			await this.plugin.importXml(this.xml, this.filename, this.options);
+			if (this.closed) return;
 			this.previewEl.empty(); this.previewEl.createEl('p', { cls: 'cherrytree-import-complete', text: `Import complete. Open the notes in ${this.options.folder}.` });
 			this.plan = null;
-		} catch (error) { this.showError(error); }
-		finally { this.busy = false; this.contentEl.removeClass('is-importing'); this.syncImportButton(); }
+		} catch (error) { if (!this.closed) this.showError(error); }
+		finally {
+			this.busy = false;
+			if (!this.closed) {
+				this.contentEl.removeClass('is-importing');
+				this.contentEl.removeAttribute('aria-busy');
+				this.syncImportButton();
+			}
+		}
 	}
 }
