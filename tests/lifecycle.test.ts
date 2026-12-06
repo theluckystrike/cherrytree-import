@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { App } from 'obsidian-test-mocks/obsidian';
 import Plugin from '../src/main';
+import { formatImportReport } from '../src/modal';
 import manifest from '../manifest.json';
 
 const xml = readFileSync('tests/fixtures/cherry-small-fixture.ctd', 'utf8');
@@ -89,5 +90,42 @@ describe('file read guards and modal accessibility', () => {
   gate.resolve();
   await Promise.resolve();
   expect(modal.contentEl.querySelector('.cherrytree-import-complete')).toBeNull();
+ });
+
+ it('formats a Markdown import report with tree paths and warnings', () => {
+  const app = App.createConfigured__({ files: {} });
+  const p = new Plugin(app as never, manifest as never);
+  const plan = p.preview(xml, 'fixture.ctd', { folder: 'Out' });
+  const report = formatImportReport('fixture.ctd', plan);
+  expect(report).toContain('# CherryTree import report');
+  expect(report).toContain('- Source: fixture.ctd');
+  expect(report).toContain('- Destination: Out');
+  expect(report).toContain(`- Nodes: ${plan.tree.length}`);
+  expect(report).toContain('## Tree');
+  expect(report).toContain(plan.tree[0]!.path);
+  if (plan.warnings.length) {
+   expect(report).toContain('## Warnings');
+   expect(report).toContain(plan.warnings[0]!);
+  }
+ });
+
+ it('enables Copy report only with a valid plan and copies the formatted report', async () => {
+  const app = App.createConfigured__({ files: {} });
+  const p = new Plugin(app as never, manifest as never);
+  const writeText = vi.fn(async () => undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+  const emptyModal = p.openImport();
+  const emptyCopy = Array.from(emptyModal.contentEl.querySelectorAll('button')).find((b) => b.textContent === 'Copy report');
+  expect(emptyCopy?.disabled).toBe(true);
+  emptyModal.close();
+
+  const modal = p.openImport(xml, 'fixture.ctd');
+  const copyBtn = Array.from(modal.contentEl.querySelectorAll('button')).find((b) => b.textContent === 'Copy report');
+  expect(copyBtn?.disabled).toBe(false);
+  copyBtn!.click();
+  await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+  expect(writeText.mock.calls[0]?.[0]).toContain('- Source: fixture.ctd');
+  modal.close();
  });
 });

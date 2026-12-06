@@ -31,7 +31,7 @@ The input must be a `.ctd` file. A SQLite `.ctb` document needs an XML export fr
 
 ### Preview the node tree
 
-Select a local `.ctd` file with the import command. The dialog shows node names in tree order and counts the notes and PNG files. Read the warnings before you import. The preview can report a missing node link, an invalid image, or an attachment type that is not supported. Selecting a file prepares the preview; the Import notes button starts the vault writes.
+Select a local `.ctd` file with the import command. The dialog shows node names in tree order and counts the notes and PNG files. Read the warnings before you import, or choose Copy report to copy a Markdown summary of counts, target paths, and warnings to your clipboard. The preview can report a missing node link, an invalid image, or an attachment type that is not supported. Selecting a file prepares the preview; the Import notes button starts the vault writes.
 
 <img src="https://raw.githubusercontent.com/theluckystrike/cherrytree-import/HEAD/docs/preview.png" alt="Seven nodes in the import preview." width="720">
 

@@ -4,6 +4,28 @@ import { PRO_LEADS, isPro, onProChange, proNotice } from './pro';
 import type CherrytreeImportPlugin from './main';
 import { DOCUMENT_LABEL, IMPORT_TITLE, PRO_LABELS } from './labels';
 
+export function formatImportReport(filename: string, plan: ImportPlan): string {
+	const lines = [
+		'# CherryTree import report',
+		'',
+		`- Source: ${filename}`,
+		`- Destination: ${plan.folder}`,
+		`- Nodes: ${plan.tree.length}`,
+		`- Notes: ${plan.notes.length}`,
+		`- PNG images: ${plan.attachments.length}`,
+		`- Warnings: ${plan.warnings.length}`,
+	];
+	if (plan.tree.length) {
+		lines.push('', '## Tree', '');
+		for (const n of plan.tree) lines.push(`${'  '.repeat(n.depth)}- ${n.name} (${n.path})`);
+	}
+	if (plan.warnings.length) {
+		lines.push('', '## Warnings', '');
+		for (const w of plan.warnings) lines.push(`- ${w}`);
+	}
+	return `${lines.join('\n')}\n`;
+}
+
 export class ImportModal extends Modal {
 	private xml = '';
 	private filename = '';
@@ -14,6 +36,7 @@ export class ImportModal extends Modal {
 	private previewEl!: HTMLElement;
 	private errorEl!: HTMLElement;
 	private importButton: ButtonComponent | null = null;
+	private copyReportButton: ButtonComponent | null = null;
 	private unsubscribe: (() => void) | null = null;
 	private busy = false;
 	private closed = false;
@@ -29,7 +52,7 @@ export class ImportModal extends Modal {
 		this.draw();
 		this.unsubscribe = onProChange(() => { if (!this.busy && !this.closed) this.draw(); });
 	}
-	onClose(): void { this.closed = true; this.readGeneration++; this.unsubscribe?.(); this.unsubscribe = null; this.importButton = null; this.plan = null; this.contentEl.removeAttribute('aria-busy'); this.contentEl.empty(); }
+	onClose(): void { this.closed = true; this.readGeneration++; this.unsubscribe?.(); this.unsubscribe = null; this.importButton = null; this.copyReportButton = null; this.plan = null; this.contentEl.removeAttribute('aria-busy'); this.contentEl.empty(); }
 	private draw(): void {
 		const el = this.contentEl; el.empty();
 		el.createEl('p', { text: 'Select an unencrypted .ctd export. Check the tree, then import into a new folder.' });
@@ -79,17 +102,34 @@ export class ImportModal extends Modal {
 		this.errorEl = el.createDiv({ cls: 'cherrytree-import-error', attr: { role: 'alert' } });
 		this.previewEl = el.createDiv({ cls: 'cherrytree-import-preview', attr: { 'aria-live': 'polite' } });
 		this.importButton = null;
-		new Setting(el).addButton((b) => {
-			this.importButton = b;
-			b.setButtonText('Import notes').setCta().onClick(() => { void this.run(); });
-		});
+		this.copyReportButton = null;
+		new Setting(el)
+			.addButton((b) => {
+				this.importButton = b;
+				b.setButtonText('Import notes').setCta().onClick(() => { void this.run(); });
+			})
+			.addButton((b) => {
+				this.copyReportButton = b;
+				b.setButtonText('Copy report').onClick(() => { void this.copyReport(); });
+			});
 		this.renderPreview();
 	}
 	private syncImportButton(): void {
-		if (!this.importButton) return;
 		const disabled = this.busy || !this.plan;
-		this.importButton.setDisabled(disabled);
-		this.importButton.setButtonText(this.busy ? 'Importing...' : 'Import notes');
+		if (this.importButton) {
+			this.importButton.setDisabled(disabled);
+			this.importButton.setButtonText(this.busy ? 'Importing...' : 'Import notes');
+		}
+		if (this.copyReportButton) this.copyReportButton.setDisabled(disabled);
+	}
+	private async copyReport(): Promise<void> {
+		if (this.busy || this.closed || !this.plan) return;
+		try {
+			await navigator.clipboard.writeText(formatImportReport(this.filename, this.plan));
+			new Notice('Import report copied to clipboard.');
+		} catch (error) {
+			this.showError(error);
+		}
 	}
 	private showError(error: unknown): void { const message = error instanceof Error ? error.message : String(error); this.errorEl.setText(message); new Notice(message); }
 	private renderPreview(): void {

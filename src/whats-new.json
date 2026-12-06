@@ -1,9 +1,9 @@
 {
 	"id": "cherrytree-import",
 	"name": "CherryTree Import",
-	"version": "1.1.14",
+	"version": "1.2.0",
 	"changes": [
-		"Added both $29 lifetime and $9/mo monthly (cancel anytime) GitHub Sponsors options to the Pro settings card with accessible labels."
+		"Added a Copy report button in the import preview dialog to copy a Markdown summary of node counts, target paths, and warnings."
 	],
 	"tip": "Export a CherryTree .ctb document as XML first, because the importer needs a .ctd file.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. CherryTree Import is one of over 100 small plugins that I make. Thank you for moving your notes into Obsidian with it.",
